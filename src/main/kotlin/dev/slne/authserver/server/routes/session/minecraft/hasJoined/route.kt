@@ -27,8 +27,6 @@ fun Route.hasJoined() {
             profileActions = result.actions
         )
 
-        call.respond(
-            response
-        )
+        call.respond(response)
     }
 }

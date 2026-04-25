@@ -12,17 +12,14 @@ import java.util.*
 object MojangApi {
     private val authenticationService = YggdrasilAuthenticationService(Proxy.NO_PROXY)
     private val sessionService = authenticationService.createMinecraftSessionService()
-//    private val gameProfileRepository = authenticationService.createProfileRepository()
+    private val gameProfileRepository = authenticationService.createProfileRepository()
 
     suspend fun hasJoined(
         name: String,
         serverId: String,
         address: InetAddress?
     ): HasJoinedMinecraftServerResponseImpl? = withContext(Dispatchers.IO) {
-        val profile = sessionService.hasJoinedServer(name, serverId, address)
-        if (profile == null) {
-            return@withContext null
-        }
+        val profile = sessionService.hasJoinedServer(name, serverId, address) ?: return@withContext null
 
         HasJoinedMinecraftServerResponseImpl(
             id = profile.profile.id,

@@ -71,10 +71,7 @@ object GameProfileCache {
             HasJoinedMinecraftServerResponseImpl(result.profile.id, result.profile.properties, result.actions)
         }
 
-
-        val profile = GameProfile(mojangResult.id, username).apply {
-            properties.putAll(mojangResult.properties)
-        }
+        val profile = GameProfile(mojangResult.id, username, mojangResult.properties)
         val result = ProfileResult(profile, mojangResult.profileActions)
 
         nameProfileCache.put(username, result)

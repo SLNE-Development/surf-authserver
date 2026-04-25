@@ -13,6 +13,8 @@ fun Route.profile() {
         val uuid = UUIDSerializer.fromString(call.parameters["uuid"]!!)
         val unsigned = call.queryParameters["unsigned"].toBoolean()
 
+        println("[] UUID: $uuid, unsigned: $unsigned")
+
         val result = GameProfileCache.fetchProfile(uuid, unsigned) ?: run {
             call.respond(HttpStatusCode.NotFound)
             return@get

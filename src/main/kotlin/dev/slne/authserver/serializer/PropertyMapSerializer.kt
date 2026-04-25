@@ -1,14 +1,15 @@
 package dev.slne.authserver.serializer
 
+import com.google.common.collect.Multimaps
 import com.mojang.authlib.properties.Property
 import com.mojang.authlib.properties.PropertyMap
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.descriptors.*
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.descriptors.element
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.decodeStructure
@@ -69,10 +70,9 @@ object PropertyMapSerializer : KSerializer<PropertyMap> {
 
     override fun deserialize(decoder: Decoder): PropertyMap {
         val propertiesList = decoder.decodeSerializableValue(ListSerializer(PropertySerializer))
-        return PropertyMap().apply {
-            propertiesList.forEach { property ->
-                put(property.name, property)
-            }
-        }
+        val propertiesMap = propertiesList.groupBy { it.name }
+        val multiMap = Multimaps.newMultimap(propertiesMap, ::ArrayList)
+
+        return PropertyMap(multiMap)
     }
 }

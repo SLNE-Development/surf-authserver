@@ -1,13 +1,14 @@
 [versions]
-kotlin-version = "2.1.10"
-ktor-version = "3.1.1"
-logback-version = "1.4.14"
-authlib-version = "6.0.58"
-guava-version = "33.4.0-jre"
-caffeine-version = "3.2.0"
-coroutines-version = "1.10.1"
-aedile-version = "2.0.3"
-buildtools-native-version = "0.9.19"
+kotlin-version = "2.3.21"
+ktor-version = "3.4.3"
+log4j-version = "2.25.4"
+authlib-version = "7.0.61"
+guava-version = "33.6.0-jre"
+caffeine-version = "3.2.3"
+coroutines-version = "1.10.2"
+aedile-version = "3.0.3"
+buildtools-native-version = "1.1.0"
+konf-version = "1.1.2"
 
 
 [libraries]
@@ -20,7 +21,10 @@ ktor-server-request-validation = { module = "io.ktor:ktor-server-request-validat
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor-version" }
 ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor-version" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor-version" }
-logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback-version" }
+ktor-call-logging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor-version" }
+log4j-api = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j-version" }
+log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j-version" }
+log4j-slf4j2-impl = { module = "org.apache.logging.log4j:log4j-slf4j2-impl", version.ref = "log4j-version" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor-version" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin-version" }
 authlib = { module = "com.mojang:authlib", version.ref = "authlib-version" }
@@ -28,6 +32,7 @@ guava = { module = "com.google.guava:guava", version.ref = "guava-version" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine-version" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines-version" }
 aedile-core = { module = "com.sksamuel.aedile:aedile-core", version.ref = "aedile-version" }
+konf = { module = "com.uchuhimo:konf", version.ref = "konf-version" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin-version" }

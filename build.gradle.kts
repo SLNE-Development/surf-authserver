@@ -31,9 +31,13 @@ dependencies {
     implementation(libs.ktor.server.auth)
 //    implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.cio)
-    implementation(libs.logback.classic)
+    implementation(libs.ktor.call.logging)
+    implementation(libs.log4j.api)
+    implementation(libs.log4j.core)
+    runtimeOnly(libs.log4j.slf4j2.impl)
     implementation(libs.authlib)
     implementation(libs.guava)
+    implementation(libs.konf)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.caffeine)
@@ -50,7 +54,8 @@ graalvmNative {
             fallback.set(false)
             verbose.set(true)
 
-            buildArgs.add("--initialize-at-build-time=ch.qos.logback")
+            buildArgs.add("--initialize-at-build-time=org.apache.logging.log4j")
+            buildArgs.add("--initialize-at-build-time=org.apache.logging.slf4j")
             buildArgs.add("--initialize-at-build-time=io.ktor,kotlin")
             buildArgs.add("--initialize-at-build-time=org.slf4j.LoggerFactory")
 
@@ -65,7 +70,8 @@ graalvmNative {
             fallback.set(false)
             verbose.set(true)
 
-            buildArgs.add("--initialize-at-build-time=ch.qos.logback")
+            buildArgs.add("--initialize-at-build-time=org.apache.logging.log4j")
+            buildArgs.add("--initialize-at-build-time=org.apache.logging.slf4j")
             buildArgs.add("--initialize-at-build-time=io.ktor,kotlin")
             buildArgs.add("--initialize-at-build-time=org.slf4j.LoggerFactory")
 

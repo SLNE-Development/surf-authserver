@@ -9,6 +9,8 @@ import io.ktor.server.routing.*
 
 fun Route.join() {
     post {
+        println("[] Join")
+
         val request = call.receive<JoinMinecraftServerRequestImpl>()
         GameProfileCache.join(request)
         call.respond(HttpStatusCode.OK)
