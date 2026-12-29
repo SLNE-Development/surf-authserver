@@ -1,0 +1,10 @@
+name: surf-authserver-dev
+
+services:
+  authserver-dev:
+    image: ghcr.io/slne-development/surf-authserver:latest
+    environment:
+      AUTHSERVER_PUBLIC_URL: http://localhost:8081
+      AUTHSERVER_OFFLINE_PLAYERS_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8081:8080"

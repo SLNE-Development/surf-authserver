@@ -1,0 +1,25 @@
+name: surf-authserver
+
+services:
+  authserver:
+    image: ghcr.io/slne-development/surf-authserver:latest
+    restart: always
+    environment:
+      AUTHSERVER_PUBLIC_URL: ${AUTHSERVER_PUBLIC_URL:?set it to the URL the game servers use}
+      AUTHSERVER_MOJANG_LOOKUPS_PER_MINUTE:
+      AUTHSERVER_PROFILE_CACHE_FRESH_FOR:
+      AUTHSERVER_PROFILE_CACHE_STALE_FOR:
+      AUTHSERVER_PROFILE_CACHE_MAXIMUM_SIZE:
+    ports:
+      - "${AUTHSERVER_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

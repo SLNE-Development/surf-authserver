@@ -1,89 +1,55 @@
-
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.ktor)
-    alias(libs.plugins.kotlin.plugin.serialization)
-    alias(libs.plugins.buildtools.native)
+    java
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.native.build.tools)
 }
 
 group = "dev.slne.surf"
-version = "0.0.1"
+version = "1.0.0"
 
-application {
-    mainClass = "dev.slne.authserver.ApplicationKt"
-
-    val isDevelopment: Boolean = project.ext.has("development")
-    applicationDefaultJvmArgs = listOf("-Dio.ktor.development=$isDevelopment")
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
 
 repositories {
     mavenCentral()
-    maven("https://libraries.minecraft.net")
 }
 
 dependencies {
-    implementation(libs.ktor.server.content.negotiation)
-    implementation(libs.ktor.server.core)
-    implementation(libs.ktor.serialization.kotlinx.json)
-    implementation(libs.ktor.server.host.common)
-    implementation(libs.ktor.server.status.pages)
-    implementation(libs.ktor.server.request.validation)
-    implementation(libs.ktor.server.auth)
-//    implementation(libs.ktor.server.netty)
-    implementation(libs.ktor.server.cio)
-    implementation(libs.ktor.call.logging)
-    implementation(libs.log4j.api)
-    implementation(libs.log4j.core)
-    runtimeOnly(libs.log4j.slf4j2.impl)
-    implementation(libs.authlib)
-    implementation(libs.guava)
-    implementation(libs.konf)
-
-    implementation(libs.kotlinx.coroutines.core)
+    implementation(platform(libs.spring.boot.bom))
+    implementation(libs.spring.boot.starter.webflux)
+    implementation(libs.spring.boot.starter.webclient)
+    implementation(libs.spring.boot.starter.actuator)
     implementation(libs.caffeine)
-    implementation(libs.aedile.core)
 
-    testImplementation(libs.ktor.server.test.host)
-    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.spring.boot.starter.webflux.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+listOf(tasks.compileJava, tasks.compileTestJava).forEach { task ->
+    task {
+        options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-serial", "-Werror"))
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.processTestAot {
+    enabled = false
+}
+
+tasks.bootJar {
+    archiveFileName = "surf-authserver.jar"
 }
 
 graalvmNative {
-    binaries {
-
-        named("main") {
-            fallback.set(false)
-            verbose.set(true)
-
-            buildArgs.add("--initialize-at-build-time=org.apache.logging.log4j")
-            buildArgs.add("--initialize-at-build-time=org.apache.logging.slf4j")
-            buildArgs.add("--initialize-at-build-time=io.ktor,kotlin")
-            buildArgs.add("--initialize-at-build-time=org.slf4j.LoggerFactory")
-
-            buildArgs.add("-H:+InstallExitHandlers")
-            buildArgs.add("-H:+ReportUnsupportedElementsAtRuntime")
-            buildArgs.add("-H:+ReportExceptionStackTraces")
-
-            imageName.set("graalvm-server")
-        }
-
-        named("test"){
-            fallback.set(false)
-            verbose.set(true)
-
-            buildArgs.add("--initialize-at-build-time=org.apache.logging.log4j")
-            buildArgs.add("--initialize-at-build-time=org.apache.logging.slf4j")
-            buildArgs.add("--initialize-at-build-time=io.ktor,kotlin")
-            buildArgs.add("--initialize-at-build-time=org.slf4j.LoggerFactory")
-
-            buildArgs.add("-H:+InstallExitHandlers")
-            buildArgs.add("-H:+ReportUnsupportedElementsAtRuntime")
-            buildArgs.add("-H:+ReportExceptionStackTraces")
-
-            val path = "${projectDir}/src/test/resources/META-INF/native-image/"
-            buildArgs.add("-H:ReflectionConfigurationFiles=${path}reflect-config.json")
-            buildArgs.add("-H:ResourceConfigurationFiles=${path}resource-config.json")
-
-            imageName.set("graalvm-test-server")
-        }
+    binaries.named("main") {
+        imageName = "surf-authserver"
+        buildArgs.addAll("--enable-native-access=ALL-UNNAMED", "-O3")
+        buildArgs.addAll(providers.gradleProperty("pgo").map(::listOf).orElse(emptyList()))
     }
 }
