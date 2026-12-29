@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: surf-authserver
+  main:
+    banner-mode: "off"
+
+server:
+  port: 8080
+  shutdown: graceful
+  netty:
+    idle-timeout: 60s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
