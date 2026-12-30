@@ -210,15 +210,22 @@ curl http://minecraftauth.slne.dev:8090/actuator/health
 The first command must show `dev CloudflareWARP`. A new device profile can take a few minutes to reach
 the machine.
 
-Then set the startup flags:
+Then copy the flags of your server type into its startup command, before `-jar`, and restart it.
+
+Velocity:
+
+```
+-Dmojang.sessionserver=http://minecraftauth.slne.dev:8090/session/minecraft/hasJoined -Dminecraft.api.discovery.host=http://minecraftauth.slne.dev:8090/minecraft/client
+```
+
+Paper, Folia and Canvas from Minecraft 26.3, and Minestom with surf-api from 3.54.3:
 
 ```
 -Dminecraft.api.discovery.host=http://minecraftauth.slne.dev:8090/minecraft/client
--Dmojang.sessionserver=http://minecraftauth.slne.dev:8090/session/minecraft/hasJoined
 ```
 
-The first flag is for Paper, Folia and Canvas. Velocity needs the second, and the first as well for
-lookups by plugins.
+[Connect the servers](../README.md#connect-the-servers) lists the flags of older versions and of
+Minestom without surf-api.
 
 Game servers in containers must use the network of the host. From a Docker bridge network, the address
 did not answer in a test.

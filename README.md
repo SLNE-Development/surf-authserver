@@ -120,24 +120,51 @@ In a test with ten logins per second, killing the local instance made one login 
 
 ## Connect the servers
 
-Every server needs one startup flag.
-
-| Server | Flag |
-| --- | --- |
-| Paper, Folia and Canvas from Minecraft 26.3 | `-Dminecraft.api.discovery.host=http://10.0.0.5:8080/minecraft/client` |
-| Velocity | `-Dmojang.sessionserver=http://10.0.0.5:8080/session/minecraft/hasJoined` |
-
-surf-api from 3.54.2 and surf-core from 3.4.1 read the first flag as well and send their own lookups
-here. For lookups by plugins on Velocity, set both flags there. Without the flags, everything talks to
+Copy the flags of your server type into its startup command, before `-jar`, and restart it. Replace
+`http://10.0.0.5:8080` with the value of `AUTHSERVER_PUBLIC_URL`. Without the flags, everything talks to
 Mojang directly.
 
-Up to Minecraft 26.2, authlib knows other flags and ignores them unless all are set:
+### Velocity
 
 ```
--Dminecraft.api.session.host=http://10.0.0.5:8080
--Dminecraft.api.services.host=http://10.0.0.5:8080
--Dminecraft.api.profiles.host=http://10.0.0.5:8080
+-Dmojang.sessionserver=http://10.0.0.5:8080/session/minecraft/hasJoined -Dminecraft.api.discovery.host=http://10.0.0.5:8080/minecraft/client
 ```
+
+The first flag is for logins, the second for lookups by plugins.
+
+### Paper, Folia and Canvas from Minecraft 26.3
+
+```
+-Dminecraft.api.discovery.host=http://10.0.0.5:8080/minecraft/client
+```
+
+### Paper, Folia and Canvas up to Minecraft 26.2
+
+```
+-Dminecraft.api.session.host=http://10.0.0.5:8080 -Dminecraft.api.services.host=http://10.0.0.5:8080 -Dminecraft.api.profiles.host=http://10.0.0.5:8080 -Dminecraft.api.discovery.host=http://10.0.0.5:8080/minecraft/client
+```
+
+The server ignores the first three flags unless all of them are set. The last one is for lookups by
+plugins.
+
+### Minestom with surf-api from 3.54.3
+
+```
+-Dminecraft.api.discovery.host=http://10.0.0.5:8080/minecraft/client
+```
+
+### Minestom without surf-api
+
+```
+-Dminestom.auth.url=http://10.0.0.5:8080/session/minecraft/hasJoined
+```
+
+This covers logins only. Minestom's own skin and profile lookups still go to Mojang.
+
+### Plugins
+
+Plugins send their lookups here if they use surf-api from 3.54.2 or surf-core from 3.4.1. Both read
+`minecraft.api.discovery.host`.
 
 ## Let bots join a development server
 
