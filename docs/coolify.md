@@ -151,6 +151,12 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
       TUNNEL_TRANSPORT_PROTOCOL: http2
+      TUNNEL_METRICS: 127.0.0.1:20241
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
     networks:
       - authserver
     depends_on:
@@ -171,6 +177,8 @@ networks:
   public addresses.
 - `http2` connects the tunnel over TCP. By default, `cloudflared` tries UDP first. Where a firewall
   blocks UDP port 7844, a restarted server would then be missing from the tunnel for minutes.
+- The health check of `cloudflared` succeeds only while the tunnel is connected. It asks the address in
+  `TUNNEL_METRICS`. Without this check, Coolify reports "no healthcheck" for the whole resource.
 
 Then check on each server:
 
