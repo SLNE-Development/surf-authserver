@@ -16,9 +16,10 @@ import reactor.core.publisher.Mono;
 class LoginController {
 
     /**
-     * A SHA-1 digest printed as a signed hexadecimal number.
+     * Covers the signed hexadecimal SHA-1 digest up to Minecraft 26.3 and the Base32 id from 26.4.
+     * Deliberately wider than both, because only Mojang can tell whether an id is valid.
      */
-    private static final Pattern SERVER_ID = Pattern.compile("-?[0-9a-f]{1,40}");
+    private static final Pattern SERVER_ID = Pattern.compile("[0-9A-Za-z_-]{1,128}");
 
     private final LoginVerifier verifier;
 

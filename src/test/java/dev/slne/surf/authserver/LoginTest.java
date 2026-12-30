@@ -119,11 +119,24 @@ class LoginTest extends AuthServerTest {
         assertThat(timedOutLogins()).isEqualTo(timeoutsBefore + 1);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "-7c9d5b0088d8f19c133e1fa9b0f5e2b1a4c3d2e1",
+        "0123456789ABCDEFGHIJKLMNOPQRSTUV01234567",
+        "0123456789abcdefghijklmnopqrstuv01234567"
+    })
+    void forwardsTheServerIdsOfAllClientVersions(String serverId) {
+        String login = "/session/minecraft/hasJoined?username=Notch&serverId=" + serverId;
+        mojang.answer(login, Reply.json(NOTCH_PROFILE));
+
+        get(login).expectStatus().isOk();
+    }
+
     @Test
     void doesNotForwardAnImpossibleLogin() {
         get("/session/minecraft/hasJoined?username=way_too_long_for_a_name&serverId=1a2b3c")
             .expectStatus().isBadRequest();
-        get("/session/minecraft/hasJoined?username=Notch&serverId=not-a-hash")
+        get("/session/minecraft/hasJoined?username=Notch&serverId=not.an.id")
             .expectStatus().isBadRequest();
 
         assertThat(mojang.requestCount()).isZero();
