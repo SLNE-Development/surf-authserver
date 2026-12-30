@@ -18,6 +18,7 @@ yours.
    services:
      authserver:
        image: ghcr.io/slne-development/surf-authserver:latest
+       pull_policy: always
        environment:
          AUTHSERVER_PUBLIC_URL: ${AUTHSERVER_PUBLIC_URL:?}
          AUTHSERVER_MOJANG_LOOKUPS_PER_MINUTE: ${AUTHSERVER_MOJANG_LOOKUPS_PER_MINUTE:-75}
@@ -102,8 +103,8 @@ empties its cache. Logins fail while it restarts, usually for a few seconds, so 
 
 Two instances on two physical servers can share one internal name, such as `minecraftauth.slne.dev`.
 Cloudflare sends requests to one of them and switches to the other when a server or its internet
-connection fails. The name works only for devices in your Cloudflare One network (WARP or Mesh), so no
-port is open to the internet.
+connection fails. The name leads to a private address that only devices in your Cloudflare One network
+(WARP or Mesh) can reach, so no port is open to the internet.
 
 Each server runs the auth server and a `cloudflared` container. Both `cloudflared` containers belong to
 the same tunnel, which makes them replicas of each other.
@@ -113,23 +114,13 @@ game server -> WARP -> Cloudflare -> cloudflared on server A -> auth server on A
                                  \-> cloudflared on server B -> auth server on B
 ```
 
+The examples use the address `10.254.80.90`. Any private address works that is unused on all your
+machines. Check it on each of them: `ip route get 10.254.80.90` must show the default gateway.
+
 ### Create the tunnel
 
-1. In the Cloudflare dashboard, open **Networking** > **Tunnels** and create a tunnel. Copy the token
-   from the installation command. Do not run that command.
-2. On the **Routes** tab, select **Add route** > **Private hostname**. Enter `minecraftauth.slne.dev`
-   and choose **Only this hostname**.
-3. Under **Traffic controls** > **Traffic settings** > **Proxy and inspection**, let the Secure Web
-   Gateway proxy TCP and UDP.
-4. In the device profile of your servers, send the addresses that Cloudflare assigns to private
-   hostnames through WARP. With split tunnels in Include mode, add `172.64.128.0/20`, or
-   `100.80.0.0/16` for older accounts. In Exclude mode, remove `100.64.0.0/10`. The
-   [Cloudflare guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-private-hostname/)
-   describes this and the DNS settings in detail.
-5. Do not create a public DNS record or a published application for the name.
-
-By default, every device in your Cloudflare One network can reach the service. Restrict it to your
-servers with a Gateway network policy.
+In the Cloudflare dashboard, open **Networking** > **Tunnels** and create a tunnel. Copy the token from
+the installation command. Do not run that command.
 
 ### Deploy it on both servers
 
@@ -139,13 +130,13 @@ Create one Docker Compose resource per server with this file. It is the same on 
 services:
   authserver:
     image: ghcr.io/slne-development/surf-authserver:latest
+    pull_policy: always
     restart: always
+    network_mode: host
     environment:
-      AUTHSERVER_PUBLIC_URL: http://minecraftauth.slne.dev:8080
-    networks:
-      tunnel:
-        aliases:
-          - minecraftauth.slne.dev
+      SERVER_ADDRESS: 10.254.80.90
+      SERVER_PORT: 8090
+      AUTHSERVER_PUBLIC_URL: http://minecraftauth.slne.dev:8090
     read_only: true
     cap_drop:
       - ALL
@@ -159,44 +150,78 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
+      TUNNEL_TRANSPORT_PROTOCOL: http2
+    networks:
+      - authserver
     depends_on:
       authserver:
         condition: service_healthy
-    networks:
-      - tunnel
 
 networks:
-  tunnel:
-    driver: bridge
+  authserver:
+    ipam:
+      config:
+        - subnet: 10.254.80.88/29
+          gateway: 10.254.80.90
 ```
 
-Set `TUNNEL_TOKEN` to the same token in both resources. The alias lets `cloudflared` find the auth
-server on its own machine under the internal name. Both containers must list the network `tunnel`,
-because aliases apply to one network only.
+- Set `TUNNEL_TOKEN` to the same token in both resources.
+- The gateway of the Docker network gives the server the private address. The auth server listens only
+  there. Do not remove `SERVER_ADDRESS`: without it, a container in the host network listens on all
+  public addresses.
+- `http2` connects the tunnel over TCP. By default, `cloudflared` tries UDP first. Where a firewall
+  blocks UDP port 7844, a restarted server would then be missing from the tunnel for minutes.
+
+Then check on each server:
+
+```sh
+curl http://10.254.80.90:8090/actuator/health
+```
 
 After both deployments, the tunnel in the Cloudflare dashboard shows two connected replicas.
 
+### Route the address through Cloudflare
+
+1. Under **Networking** > **Routes**, create a **Tunnel CIDR** route for `10.254.80.90/32` to the tunnel.
+2. In the DNS settings of the domain, add an `A` record for `minecraftauth` with the value
+   `10.254.80.90`. Set it to **DNS only**.
+3. In the device profile of your servers, send `10.254.80.90/32` through WARP. With split tunnels in
+   Include mode, add the address. In Exclude mode, remove the range that contains it. Do not switch the
+   mode, because that resets the existing entries.
+4. Under **Traffic controls** > **Traffic settings** > **Proxy and inspection**, let the Secure Web
+   Gateway proxy TCP.
+
+Do not use a private hostname route instead. It works only if WARP also handles DNS, not in the mode
+`TunnelOnly`.
+
+By default, every device in your Cloudflare One network can reach the service. Restrict it to your
+servers with a Gateway network policy.
+
 ### Connect the game servers
 
-Every machine with game servers has to be in your Cloudflare One network. Then set:
-
-```
--Dminecraft.api.discovery.host=http://minecraftauth.slne.dev:8080/minecraft/client
--Dmojang.sessionserver=http://minecraftauth.slne.dev:8080/session/minecraft/hasJoined
-```
-
-The first flag is for Paper, Folia and Canvas, the second for Velocity.
-
-If the game servers run in containers, check from inside one of them, not from the host:
+Every machine with game servers has to be in your Cloudflare One network. Check from a game server
+machine other than the two servers, because those answer themselves:
 
 ```sh
-curl http://minecraftauth.slne.dev:8080/actuator/health
+ip route get 10.254.80.90
+curl http://minecraftauth.slne.dev:8090/actuator/health
 ```
 
-- If the name does not resolve, the container uses Docker's default bridge, which cannot reach the DNS
-  proxy of WARP. Move the container to a user-defined network.
-- If the connection hangs, lower the MTU of that network to 1420. Cloudflare lists both points under
-  [known limitations](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/troubleshooting/known-limitations/).
+The first command must show `dev CloudflareWARP`. A new device profile can take a few minutes to reach
+the machine.
+
+Then set the startup flags:
+
+```
+-Dminecraft.api.discovery.host=http://minecraftauth.slne.dev:8090/minecraft/client
+-Dmojang.sessionserver=http://minecraftauth.slne.dev:8090/session/minecraft/hasJoined
+```
+
+The first flag is for Paper, Folia and Canvas. Velocity needs the second, and the first as well for
+lookups by plugins.
+
+Game servers in containers must use the network of the host. From a Docker bridge network, the address
+did not answer in a test.
 
 ### What switches over and what does not
 
@@ -206,12 +231,20 @@ curl http://minecraftauth.slne.dev:8080/actuator/health
 | Auth server crashes | Docker restarts it. In a test, it answered again after 0.4 seconds. |
 | Auth server runs but does not answer | No switch: Cloudflare checks the tunnel, not the service behind it. |
 | Mojang limits one server's address | No switch. Cached profiles stay available, logins on that instance fail. |
-| Cloudflare itself fails | Nobody can log in through this name. |
+| Both servers off, or Cloudflare itself fails | Nobody can log in. Game servers do not fall back to Mojang. |
 
-Test it before you rely on it: stop the `cloudflared` container on one server, and check from a game
-server that `/actuator/health` still answers.
+Game servers on the same machine as an auth server always use that one and do not switch.
 
-Deploy a new version on one server first, and on the other only after the first is healthy.
+Test it before you rely on it: stop the resource on one server, and check from a game server that
+`/actuator/health` still answers.
+
+Deploy a new version on one server first, and on the other only after the tunnel shows two replicas
+again. Test the login before you restart a proxy with players on it. The answer must be `204`:
+
+```sh
+curl -o /dev/null -w '%{http_code}\n' \
+  'http://10.254.80.90:8090/session/minecraft/hasJoined?username=test&serverId=0123456789ABCDEFGHIJKLMNOPQRSTUV01234567'
+```
 
 ## Several IP addresses on one server
 
@@ -235,47 +268,16 @@ It prints `204`. If it hangs, the address is not set up correctly, and logins se
 
 ### Change the Compose file
 
-Both containers have to use the network of the host. This file replaces the one from
-[Two servers with automatic failover](#two-servers-with-automatic-failover):
+The auth server has to use the network of the host, as in
+[Two servers with automatic failover](#two-servers-with-automatic-failover). Add this line to its
+`environment` there:
 
 ```yaml
-services:
-  authserver:
-    image: ghcr.io/slne-development/surf-authserver:latest
-    restart: always
-    network_mode: host
-    environment:
-      SERVER_ADDRESS: 127.0.0.1
-      SERVER_PORT: 8090
-      AUTHSERVER_PUBLIC_URL: http://minecraftauth.slne.dev:8090
       AUTHSERVER_MOJANG_SOURCE_ADDRESSES: ${AUTHSERVER_MOJANG_SOURCE_ADDRESSES:?}
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 192m
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    restart: always
-    network_mode: host
-    command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
-    extra_hosts:
-      - "minecraftauth.slne.dev:127.0.0.1"
-    depends_on:
-      authserver:
-        condition: service_healthy
 ```
 
-- Set `AUTHSERVER_MOJANG_SOURCE_ADDRESSES` to the addresses of this server, separated by commas. The
-  value differs between your servers.
-- `SERVER_ADDRESS: 127.0.0.1` keeps the service off the public addresses. Do not remove it: without it,
-  a container in the host network listens on all of them.
-- The port is 8090 here, so use `http://minecraftauth.slne.dev:8090` in the startup flags. If you run
-  two servers, both need the same port.
+Set the variable to the addresses of this server, separated by commas. The value differs between your
+servers.
 
 To see how many requests leave from each address, open
 `/actuator/metrics/authserver.mojang.requests` and filter by `?tag=source:203.0.113.11`.
