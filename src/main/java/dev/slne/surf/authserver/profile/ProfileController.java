@@ -1,5 +1,6 @@
 package dev.slne.surf.authserver.profile;
 
+import dev.slne.surf.authserver.ErrorBody;
 import dev.slne.surf.authserver.MinecraftId;
 import dev.slne.surf.authserver.PlayerName;
 import java.util.Collection;
@@ -9,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,19 +45,17 @@ class ProfileController {
     }
 
     @GetMapping({"/minecraft/profile/lookup/{id}", "/user/profile/{id}"})
-    Mono<ResponseEntity<NameAndId>> nameByUuid(@PathVariable String id) {
+    Mono<NameAndId> nameByUuid(@PathVariable String id) {
         return directory.findByUuid(parseUuid(id))
-            .map(ResponseEntity::ok)
-            .defaultIfEmpty(ResponseEntity.notFound().build());
+            .switchIfEmpty(Mono.error(() -> new PlayerNotFoundException("id " + id)));
     }
 
     @GetMapping({"/minecraft/profile/lookup/name/{name}", "/users/profiles/minecraft/{name}"})
-    Mono<ResponseEntity<NameAndId>> nameByName(@PathVariable String name) {
+    Mono<NameAndId> nameByName(@PathVariable String name) {
         requireValidName(name);
 
         return directory.findByName(name)
-            .map(ResponseEntity::ok)
-            .defaultIfEmpty(ResponseEntity.notFound().build());
+            .switchIfEmpty(Mono.error(() -> new PlayerNotFoundException("name " + name)));
     }
 
     @PostMapping({"/minecraft/profile/lookup/bulk/byname", "/profiles/minecraft"})
@@ -67,6 +67,12 @@ class ProfileController {
         names.forEach(ProfileController::requireValidName);
 
         return directory.findAllByName(names);
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ErrorBody> handle(PlayerNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(new ErrorBody(exception.getMessage()));
     }
 
     private static UUID parseUuid(String id) {

@@ -49,6 +49,19 @@ class NameLookupTest extends AuthServerTest {
         get(BY_NAME + "nobody").expectStatus().isNotFound();
     }
 
+    /**
+     * Minestom fails with a NullPointerException on a 404 without a body.
+     */
+    @Test
+    void explainsAMissingPlayerInMojangsErrorFormat() {
+        mojang.answer(BY_NAME + "nobody", Reply.status(404));
+
+        get(BY_NAME + "nobody")
+            .expectBody().jsonPath("$.errorMessage").isNotEmpty();
+        get("/minecraft/profile/lookup/b50ad385829d2141a2167e7d7539ba7f")
+            .expectBody().jsonPath("$.errorMessage").isNotEmpty();
+    }
+
     @Test
     void doesNotTakeARefusalForAnUnknownName() {
         mojang.answer(BY_NAME + "notch", Reply.status(403), Reply.json(NOTCH_NAME_AND_ID));

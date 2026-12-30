@@ -28,10 +28,4 @@ class MojangUnavailableHandler {
             .cacheControl(CacheControl.noStore())
             .body(new ErrorBody(exception.getMessage()));
     }
-
-    /**
-     * The part of Mojang's error format that authlib reads.
-     */
-    record ErrorBody(String errorMessage) {
-    }
 }
